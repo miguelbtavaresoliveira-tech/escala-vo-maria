@@ -1,0 +1,29 @@
+{
+  "participantes": [
+    {
+      "nome": "Exemplo Ana",
+      "observacao": "Pode em qualquer horário.",
+      "disponibilidade": "sempre"
+    },
+    {
+      "nome": "Exemplo Bruno",
+      "observacao": "Trabalha de dia: em dias úteis só pode das 17h até as 7h do dia seguinte; no fim de semana pode o dia todo.",
+      "disponibilidade": [
+        { "dias": ["seg", "ter", "qua", "qui", "sex"], "das": "17:00", "ate": "07:00" },
+        { "dias": ["sab", "dom"], "das": "00:00", "ate": "24:00" }
+      ]
+    },
+    {
+      "nome": "Exemplo Carla",
+      "observacao": "Só de dia, de segunda a sábado. Viaja no Natal.",
+      "disponibilidade": [
+        { "dias": ["seg", "ter", "qua", "qui", "sex", "sab"], "das": "06:00", "ate": "20:00" }
+      ],
+      "ausencias": ["2026-12-24", "2026-12-25"]
+    },
+    {
+      "nome": "Exemplo Diego",
+      "disponibilidade": "sempre"
+    }
+  ]
+}

@@ -6,8 +6,23 @@ export interface ConfigTurno {
   fim: string;
 }
 
+export interface Janela {
+  dias: string[];
+  das: string;
+  ate: string;
+}
+
+export interface Participante {
+  nome: string;
+  disponibilidade: "sempre" | Janela[];
+  ausencias: string[];
+  observacao?: string;
+}
+
 export interface Turno extends ConfigTurno {
+  horas: number;
   pessoas: string[];
+  faltam: number;
 }
 
 export interface Dia {
@@ -16,11 +31,19 @@ export interface Dia {
   turnos: Turno[];
 }
 
+export interface Total {
+  nome: string;
+  turnos: number;
+  horas: number;
+  possiveis: number;
+}
+
 export interface Escala {
   periodo: Periodo;
   inicio: string;
   fim: string;
   porTurno: number;
   dias: Dia[];
-  totais: Record<string, number>;
+  totais: Total[];
+  avisos: string[];
 }

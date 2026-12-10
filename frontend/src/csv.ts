@@ -6,13 +6,22 @@ const celula = (valor: string) => `"${valor.replace(/"/g, '""')}"`;
 
 /** CSV com ponto e vírgula e BOM, para abrir direto no Excel em português. */
 export function escalaParaCsv(escala: Escala): string {
-  const linhas: string[][] = [["Data", "Dia da semana", "Período", "Início", "Fim", "Pessoas"]];
+  const linhas: string[][] = [["Data", "Dia da semana", "Plantão", "Início", "Fim", "Horas", "Pessoas", "Observação"]];
   for (const dia of escala.dias) {
     for (const t of dia.turnos) {
-      linhas.push([formatarData(dia.data), dia.diaSemana, t.nome, t.inicio, t.fim, t.pessoas.join(", ")]);
+      linhas.push([
+        formatarData(dia.data),
+        dia.diaSemana,
+        t.nome,
+        t.inicio,
+        t.fim,
+        String(t.horas).replace(".", ","),
+        t.pessoas.join(", "),
+        t.faltam > 0 ? `Falta${t.faltam > 1 ? "m" : ""} ${t.faltam}` : "",
+      ]);
     }
   }
-  return "\uFEFF" + linhas.map((l) => l.map(celula).join(";")).join("\r\n");
+  return "﻿" + linhas.map((l) => l.map(celula).join(";")).join("\r\n");
 }
 
 export function baixarCsv(escala: Escala) {
