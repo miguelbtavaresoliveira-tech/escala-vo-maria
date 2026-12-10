@@ -1,10 +1,13 @@
 import { ConfigTurno, Escala, Participante, Periodo } from "./types";
 
 async function lerResposta<T>(resp: Response, padrao: string): Promise<T> {
+  if (resp.status === 204) return undefined as T;
   const corpo = await resp.json().catch(() => ({}));
   if (!resp.ok) throw new Error(corpo.erro ?? padrao);
   return corpo as T;
 }
+
+const JSON_HEADERS = { "Content-Type": "application/json" };
 
 export async function carregarParticipantes(): Promise<Participante[]> {
   const resp = await fetch("/api/participantes");
@@ -13,6 +16,21 @@ export async function carregarParticipantes(): Promise<Participante[]> {
     "Não foi possível carregar os participantes."
   );
   return corpo.participantes;
+}
+
+export async function criarParticipante(p: Participante): Promise<Participante> {
+  const resp = await fetch("/api/participantes", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(p) });
+  return lerResposta<Participante>(resp, "Não foi possível salvar o participante.");
+}
+
+export async function atualizarParticipante(id: number, p: Participante): Promise<Participante> {
+  const resp = await fetch(`/api/participantes/${id}`, { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify(p) });
+  return lerResposta<Participante>(resp, "Não foi possível salvar o participante.");
+}
+
+export async function removerParticipante(id: number): Promise<void> {
+  const resp = await fetch(`/api/participantes/${id}`, { method: "DELETE" });
+  return lerResposta<void>(resp, "Não foi possível remover o participante.");
 }
 
 export async function gerarEscala(dados: {
@@ -24,7 +42,7 @@ export async function gerarEscala(dados: {
 }): Promise<Escala> {
   const resp = await fetch("/api/escala", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: JSON_HEADERS,
     body: JSON.stringify(dados),
   });
   return lerResposta<Escala>(resp, "Não foi possível gerar a escala.");

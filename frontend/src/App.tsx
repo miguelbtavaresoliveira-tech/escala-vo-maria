@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { carregarParticipantes, gerarEscala } from "./api";
+import { atualizarParticipante, carregarParticipantes, criarParticipante, gerarEscala, removerParticipante } from "./api";
+import EditorParticipante from "./EditorParticipante";
 import { baixarCsv, formatarData } from "./csv";
 import { ConfigTurno, Escala, Participante, Periodo } from "./types";
 
@@ -77,7 +78,8 @@ function resumirDisponibilidade(p: Participante): string {
 
 export default function App() {
   const [participantes, setParticipantes] = useState<Participante[]>([]);
-  const [fora, setFora] = useState<Set<string>>(new Set());
+  const [fora, setFora] = useState<Set<number>>(new Set());
+  const [editando, setEditando] = useState<Participante | "novo" | null>(null);
   const [erroLista, setErroLista] = useState("");
   const [carregandoLista, setCarregandoLista] = useState(true);
 
@@ -108,13 +110,35 @@ export default function App() {
     recarregar();
   }, []);
 
-  const escolhidos = participantes.filter((p) => !fora.has(p.nome));
+  const escolhidos = participantes.filter((p) => !fora.has(p.id!));
 
-  function alternarPessoa(nome: string) {
+  function alternarPessoa(id: number) {
     const novo = new Set(fora);
-    if (novo.has(nome)) novo.delete(nome);
-    else novo.add(nome);
+    if (novo.has(id)) novo.delete(id);
+    else novo.add(id);
     setFora(novo);
+  }
+
+  async function salvarParticipante(p: Participante) {
+    if (editando && editando !== "novo") {
+      const salvo = await atualizarParticipante(editando.id!, p);
+      setParticipantes(participantes.map((x) => (x.id === salvo.id ? salvo : x)));
+    } else {
+      const salvo = await criarParticipante(p);
+      setParticipantes([...participantes, salvo]);
+    }
+    setEditando(null);
+  }
+
+  async function remover(p: Participante) {
+    if (!window.confirm(`Remover ${p.nome} da lista? Isso vale para todos que usam o site.`)) return;
+    setErroLista("");
+    try {
+      await removerParticipante(p.id!);
+      setParticipantes(participantes.filter((x) => x.id !== p.id));
+    } catch (e) {
+      setErroLista((e as Error).message);
+    }
   }
 
   function escolherModelo(m: Modelo) {
@@ -170,18 +194,17 @@ export default function App() {
           <legend>
             Participantes ({escolhidos.length} de {participantes.length} nesta escala)
           </legend>
+          {erroLista && <p className="erro" role="alert">{erroLista}</p>}
           {carregandoLista ? (
-            <p className="dica">Carregando…</p>
-          ) : erroLista ? (
-            <p className="erro" role="alert">{erroLista}</p>
+            <p className="dica">Carregando… (se o servidor estava dormindo, pode levar alguns segundos)</p>
           ) : participantes.length === 0 ? (
-            <p className="dica">Nenhum participante no arquivo ainda.</p>
+            !erroLista && <p className="dica">Ninguém cadastrado ainda. Clique em “Adicionar pessoa”.</p>
           ) : (
             <ul className="pessoas">
               {participantes.map((p) => (
-                <li key={p.nome}>
+                <li key={p.id}>
                   <label>
-                    <input type="checkbox" checked={!fora.has(p.nome)} onChange={() => alternarPessoa(p.nome)} />
+                    <input type="checkbox" checked={!fora.has(p.id!)} onChange={() => alternarPessoa(p.id!)} />
                     <span className="pessoa-nome">{p.nome}</span>
                     <span className="pessoa-disp">
                       {resumirDisponibilidade(p)}
@@ -189,18 +212,38 @@ export default function App() {
                     </span>
                     {p.observacao && <span className="pessoa-obs">{p.observacao}</span>}
                   </label>
+                  <div className="acoes">
+                    <button type="button" className="secundario" onClick={() => setEditando(p)}>
+                      Editar
+                    </button>
+                    <button type="button" className="remover" aria-label={`Remover ${p.nome}`} onClick={() => remover(p)}>
+                      ×
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
           )}
-          <div className="linha rodape-lista">
-            <p className="dica">
-              Para incluir pessoas ou mudar horários, edite <code>backend/data/participantes.json</code>.
-            </p>
-            <button type="button" className="secundario" onClick={recarregar}>
-              Recarregar
-            </button>
-          </div>
+          {editando ? (
+            <EditorParticipante
+              key={editando === "novo" ? "novo" : editando.id}
+              inicial={editando === "novo" ? null : editando}
+              onSalvar={salvarParticipante}
+              onCancelar={() => setEditando(null)}
+            />
+          ) : (
+            <div className="linha rodape-lista">
+              <p className="dica">As mudanças ficam salvas para todos que usam o site. Desmarque para deixar alguém fora só desta escala.</p>
+              <div className="linha">
+                <button type="button" className="secundario" onClick={recarregar}>
+                  Atualizar lista
+                </button>
+                <button type="button" className="secundario" onClick={() => setEditando("novo")}>
+                  Adicionar pessoa
+                </button>
+              </div>
+            </div>
+          )}
         </fieldset>
 
         <fieldset className="campo turnos">

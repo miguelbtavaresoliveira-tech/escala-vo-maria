@@ -15,36 +15,31 @@ npm run dev:frontend   # terminal 2
 
 Abra http://localhost:5173
 
-## Participantes e horários: `backend/data/participantes.json`
+## Participantes e horários
 
-A lista de quem participa fica nesse arquivo. Ele é lido de novo a cada vez, então basta salvar e clicar em **Recarregar** na tela.
+Na própria tela: **Adicionar pessoa**, **Editar** e **×** (remover). Para cada pessoa você informa o nome, se pode em qualquer horário ou só em alguns (dias da semana + das/até), os dias em que não pode (viagens etc.) e uma observação. As mudanças valem para todos que usam o site.
 
-```json
-{
-  "participantes": [
-    { "nome": "Ana", "disponibilidade": "sempre" },
-    {
-      "nome": "Bruno",
-      "observacao": "Só depois das 17h em dia útil",
-      "disponibilidade": [
-        { "dias": ["seg", "ter", "qua", "qui", "sex"], "das": "17:00", "ate": "07:00" },
-        { "dias": ["sab", "dom"], "das": "00:00", "ate": "24:00" }
-      ],
-      "ausencias": ["2026-12-24", "2026-12-25"]
-    }
-  ]
-}
-```
+A pessoa só é colocada num plantão se estiver disponível **do começo ao fim** dele. Quem pode só das 17h às 23h, por exemplo, não cabe num plantão de 12h; a tela avisa quando isso acontece. Se o "até" for menor que o "das", a faixa vai até o dia seguinte (17:00 até 07:00 = vara a noite).
 
-- `disponibilidade`: `"sempre"` (ou sem o campo) para qualquer horário, ou uma lista de faixas.
-- `dias`: `dom`, `seg`, `ter`, `qua`, `qui`, `sex`, `sab`, ou os atalhos `todos`, `uteis`, `fim de semana`.
-- `das` / `ate`: HH:MM. Se `ate` for menor que `das`, a faixa vai até o dia seguinte (`17:00` até `07:00` = da tarde até a manhã seguinte). `24:00` é o fim do dia.
-- `ausencias` (opcional): dias inteiros em que a pessoa não pode (AAAA-MM-DD).
-- `observacao` (opcional): só aparece na tela.
+Desmarcar alguém deixa a pessoa fora só daquela escala, sem apagar o cadastro.
 
-A pessoa só é colocada num plantão se estiver disponível **do começo ao fim** dele. Quem pode só das 17h às 23h, por exemplo, não cabe num plantão de 12h; a tela avisa quando isso acontece.
+### Onde os dados ficam
 
-Na tela dá para desmarcar alguém só para aquela escala, sem mexer no arquivo.
+- **Com `DATABASE_URL`** (Postgres gratuito no [Neon](https://neon.tech)): na tabela `participantes`, criada sozinha quando o backend sobe.
+- **Sem `DATABASE_URL`**: no arquivo `backend/data/participantes.json` (útil para desenvolver sem banco).
+
+Localmente, coloque `DATABASE_URL=...` em `backend/.env` (o arquivo não vai para o git). No Render, adicione `DATABASE_URL` em **Environment** do serviço.
+
+### API
+
+| Método | Caminho | O que faz |
+| --- | --- | --- |
+| GET | `/api/participantes` | Lista todos |
+| POST | `/api/participantes` | Cria: `{ nome, disponibilidade, ausencias?, observacao? }` |
+| PUT | `/api/participantes/:id` | Altera (envie o participante completo) |
+| DELETE | `/api/participantes/:id` | Remove |
+
+`disponibilidade` é `"sempre"` ou uma lista como `[{ "dias": ["seg","ter"], "das": "17:00", "ate": "07:00" }]` (dias: `dom`, `seg`, `ter`, `qua`, `qui`, `sex`, `sab`). `ausencias` é uma lista de datas `AAAA-MM-DD`.
 
 ## Tipos de plantão
 

@@ -140,3 +140,17 @@ code { background: var(--destaque); padding: 1px 5px; border-radius: 4px; font-s
 .avisos ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 0.9rem; }
 .totais li small { display: block; color: var(--suave); font-size: 0.78rem; }
 @media print { .avisos { display: none; } }
+
+.pessoas li { display: flex; gap: 8px; align-items: stretch; }
+.pessoas li > label { flex: 1; }
+.acoes { display: flex; align-items: center; gap: 4px; }
+.acoes .secundario { padding: 6px 12px; font-size: 0.88rem; }
+
+.editor { display: grid; gap: 16px; border: 2px solid var(--marca); border-radius: 12px; padding: 18px; background: #fbfdfd; }
+.editor h3 { font-size: 1.15rem; }
+.editor .gerar { padding: 10px 28px; font-size: 1rem; }
+.janela { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--linha); border-radius: 8px; background: #fff; }
+.dias { display: flex; flex-wrap: wrap; gap: 4px; }
+.dias button { background: #fff; border: 1px solid var(--linha); padding: 6px 10px; min-width: 46px; }
+.dias .ativo { background: var(--marca); color: #fff; border-color: var(--marca); }
+.horas-janela { align-items: center; flex-wrap: wrap; }

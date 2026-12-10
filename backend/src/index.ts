@@ -1,6 +1,17 @@
-import express from "express";
+import "./env";
+import express, { NextFunction, Request, Response } from "express";
 import { ConfigTurno, duracao, gerarEscala, Periodo } from "./escala";
-import { carregarParticipantes, validarParticipantes } from "./participantes";
+import {
+  atualizarParticipante,
+  criarParticipante,
+  ErroDeUso,
+  listarParticipantes,
+  prepararBanco,
+  removerParticipante,
+  usandoBanco,
+  validarParticipante,
+  validarParticipantes,
+} from "./participantes";
 
 const app = express();
 app.use(express.json());
@@ -8,16 +19,59 @@ app.use(express.json());
 const HORARIO = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_TURNOS = 6;
 
+/** Repassa erros de rotas assíncronas para o tratador de erros do Express. */
+const assincrona =
+  (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) =>
+    fn(req, res).catch(next);
+
+const lerId = (req: Request) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) throw new ErroDeUso("Id de participante inválido.");
+  return id;
+};
+
+const corpoParticipante = (req: Request) => {
+  const r = validarParticipante(req.body);
+  if ("erro" in r) throw new ErroDeUso(r.erro);
+  return r.participante;
+};
+
 app.get("/api/saude", (_req, res) => {
-  res.json({ ok: true });
+  res.json({ ok: true, banco: usandoBanco() });
 });
 
-/** Lista de participantes do arquivo data/participantes.json. */
-app.get("/api/participantes", (_req, res) => {
-  const resultado = carregarParticipantes();
-  if ("erro" in resultado) return res.status(500).json(resultado);
-  res.json(resultado);
-});
+/** Lista todos os participantes com seus horários. */
+app.get(
+  "/api/participantes",
+  assincrona(async (_req, res) => {
+    res.json({ participantes: await listarParticipantes() });
+  })
+);
+
+/** Cria um participante. Corpo: { nome, disponibilidade, ausencias?, observacao? } */
+app.post(
+  "/api/participantes",
+  assincrona(async (req, res) => {
+    res.status(201).json(await criarParticipante(corpoParticipante(req)));
+  })
+);
+
+/** Altera nome, horários, ausências ou observação de um participante (substitui tudo). */
+app.put(
+  "/api/participantes/:id",
+  assincrona(async (req, res) => {
+    res.json(await atualizarParticipante(lerId(req), corpoParticipante(req)));
+  })
+);
+
+/** Remove um participante. */
+app.delete(
+  "/api/participantes/:id",
+  assincrona(async (req, res) => {
+    await removerParticipante(lerId(req));
+    res.status(204).end();
+  })
+);
 
 app.post("/api/escala", (req, res) => {
   const { participantes, porTurno, periodo, referencia, turnos } = req.body ?? {};
@@ -69,5 +123,24 @@ app.post("/api/escala", (req, res) => {
   res.json(gerarEscala(pessoas, quantidade, periodo as Periodo, ref, configTurnos));
 });
 
+app.use((erro: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (erro instanceof ErroDeUso) return res.status(erro.status).json({ erro: erro.message });
+  if (erro instanceof SyntaxError) return res.status(400).json({ erro: "JSON inválido no corpo da requisição." });
+  console.error(erro);
+  res.status(500).json({ erro: "Erro no servidor. Tente de novo em instantes." });
+});
+
 const PORTA = Number(process.env.PORT) || 3333;
-app.listen(PORTA, () => console.log(`API da escala rodando em http://localhost:${PORTA}`));
+prepararBanco()
+  .then(() => {
+    app.listen(PORTA, () =>
+      console.log(
+        `API da escala rodando em http://localhost:${PORTA} ` +
+          (usandoBanco() ? "(participantes no banco)" : "(participantes no arquivo data/participantes.json)")
+      )
+    );
+  })
+  .catch((e) => {
+    console.error("Não consegui preparar o banco de dados:", e);
+    process.exit(1);
+  });

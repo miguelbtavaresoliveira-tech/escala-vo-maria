@@ -13,6 +13,7 @@ export interface Janela {
 }
 
 export interface Participante {
+  id?: number;
   nome: string;
   disponibilidade: "sempre" | Janela[];
   ausencias: string[];
