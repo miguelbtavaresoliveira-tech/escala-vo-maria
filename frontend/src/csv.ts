@@ -17,7 +17,9 @@ export function escalaParaCsv(escala: Escala): string {
         t.fim,
         String(t.horas).replace(".", ","),
         t.pessoas.join(", "),
-        t.faltam > 0 ? `Falta${t.faltam > 1 ? "m" : ""} ${t.faltam}` : "",
+        t.faltam > 0
+          ? `Falta${t.faltam > 1 ? "m" : ""} ${t.faltam}${t.faltaLocomover ? " (alguém que consiga locomover)" : ""}`
+          : "",
       ]);
     }
   }

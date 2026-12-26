@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { atualizarParticipante, carregarParticipantes, criarParticipante, gerarEscala, removerParticipante } from "./api";
 import EditorParticipante from "./EditorParticipante";
 import { baixarCsv, formatarData } from "./csv";
-import { ConfigTurno, Escala, Participante, Periodo } from "./types";
+import { ConfigTurno, Confirmacao, Escala, Opcao, Participante, Periodo } from "./types";
 
 const hoje = () => {
   const d = new Date();
@@ -91,6 +91,8 @@ export default function App() {
   const [periodo, setPeriodo] = useState<Periodo>("semanal");
   const [data, setData] = useState(hoje());
   const [escala, setEscala] = useState<Escala | null>(null);
+  const [confirmacao, setConfirmacao] = useState<Confirmacao | null>(null);
+  const painelConfirmacao = useRef<HTMLElement>(null);
   const [erro, setErro] = useState("");
   const [carregando, setCarregando] = useState(false);
 
@@ -165,11 +167,35 @@ export default function App() {
 
   const totalHoras = turnos.reduce((s, t) => s + duracaoHoras(t), 0);
 
+  const precisamDeAjuda = escolhidos.filter((p) => p.podeLocomover === false);
+
+  useEffect(() => {
+    if (confirmacao) painelConfirmacao.current?.focus();
+  }, [confirmacao]);
+
+  function escolherOpcao(o: Opcao) {
+    if (o.ajuste?.porTurno) setPorTurno(o.ajuste.porTurno);
+    if (o.ajuste?.turnos) {
+      setTurnos(o.ajuste.turnos);
+      setComeca(o.ajuste.turnos[0].inicio);
+      setModelo("24");
+    }
+    setEscala(o.escala);
+    setConfirmacao(null);
+  }
+
   async function gerar() {
     setErro("");
+    setConfirmacao(null);
     setCarregando(true);
     try {
-      setEscala(await gerarEscala({ participantes: escolhidos, porTurno, periodo, referencia: data, turnos }));
+      const r = await gerarEscala({ participantes: escolhidos, porTurno, periodo, referencia: data, turnos });
+      if ("confirmacao" in r) {
+        setEscala(null);
+        setConfirmacao(r.confirmacao);
+      } else {
+        setEscala(r);
+      }
     } catch (e) {
       setErro((e as Error).message);
     } finally {
@@ -185,7 +211,7 @@ export default function App() {
         <h1>Escala da vó Maria</h1>
         <p>
           Escolha quem entra nesta escala, o tipo de plantão e sorteie a semana ou o mês. Cada pessoa só
-          é colocada nos horários em que pode, e as horas ficam o mais divididas possível.
+          é colocada nos horários em que pode, descansa pelo menos 24 horas e não vai em dias seguidos.
         </p>
       </header>
 
@@ -210,6 +236,9 @@ export default function App() {
                       {resumirDisponibilidade(p)}
                       {p.ausencias.length > 0 && ` · fora em ${p.ausencias.map(formatarData).join(", ")}`}
                     </span>
+                    {p.podeLocomover === false && (
+                      <span className="pessoa-ajuda">Não consegue locomover: só entra em dupla com quem consiga</span>
+                    )}
                     {p.observacao && <span className="pessoa-obs">{p.observacao}</span>}
                   </label>
                   <div className="acoes">
@@ -338,6 +367,13 @@ export default function App() {
           </div>
         </div>
 
+        {porTurno === 1 && precisamDeAjuda.length > 0 && (
+          <p className="dica">
+            Com 1 pessoa por plantão, não {precisamDeAjuda.length === 1 ? "entra" : "entram"} na escala:{" "}
+            {precisamDeAjuda.map((p) => p.nome).join(", ")}. Use 2 ou mais para incluir.
+          </p>
+        )}
+
         <div className="campo">
           <span className="rotulo">Escala</span>
           <div className="alternar" role="radiogroup" aria-label="Escala">
@@ -362,6 +398,33 @@ export default function App() {
           {carregando ? "Sorteando…" : "Gerar escala"}
         </button>
       </section>
+
+      {confirmacao && (
+        <section className="painel confirmacao" ref={painelConfirmacao} tabIndex={-1} aria-labelledby="conf-titulo">
+          <h2 id="conf-titulo">Faltam pessoas para respeitar o descanso</h2>
+          <p>{confirmacao.motivo} Como você quer resolver?</p>
+          <ul>
+            {confirmacao.opcoes.map((o) => (
+              <li key={o.id}>
+                <div>
+                  <strong>{o.titulo}</strong>
+                  <p>{o.detalhe}</p>
+                </div>
+                <button type="button" className="secundario" aria-label={`Escolher: ${o.titulo}`} onClick={() => escolherOpcao(o)}>
+                  Escolher
+                </button>
+              </li>
+            ))}
+          </ul>
+          {confirmacao.pessoasAMais !== null && (
+            <p className="dica">
+              Outra saída: incluir mais {confirmacao.pessoasAMais}{" "}
+              {confirmacao.pessoasAMais === 1 ? "pessoa que possa" : "pessoas que possam"} em qualquer horário e{" "}
+              {confirmacao.pessoasAMais === 1 ? "consiga" : "consigam"} locomover a vó Maria.
+            </p>
+          )}
+        </section>
+      )}
 
       {escala && (
         <section className="resultado">
@@ -409,7 +472,10 @@ export default function App() {
                       {t.pessoas.map((p) => (
                         <li key={p}>{p}</li>
                       ))}
-                      {t.faltam > 0 && <li className="falta">Falta {t.faltam}</li>}
+                      {t.faltam > 0 && <li className="falta">
+                          Falta {t.faltam}
+                          {t.faltaLocomover && escala.porTurno > 1 && " (quem locomova)"}
+                        </li>}
                     </ul>
                   </div>
                 ))}

@@ -154,3 +154,15 @@ code { background: var(--destaque); padding: 1px 5px; border-radius: 4px; font-s
 .dias button { background: #fff; border: 1px solid var(--linha); padding: 6px 10px; min-width: 46px; }
 .dias .ativo { background: var(--marca); color: #fff; border-color: var(--marca); }
 .horas-janela { align-items: center; flex-wrap: wrap; }
+
+.pessoa-ajuda { grid-column: 2 / -1; font-size: 0.8rem; font-weight: 600; color: var(--marca-escura); }
+.confirmacao { margin-top: 28px; max-width: 640px; border: 2px solid var(--marca); }
+.confirmacao h2 { font-size: 1.3rem; }
+.confirmacao p { line-height: 1.5; }
+.confirmacao ul { list-style: none; margin: 0 0 12px; padding: 0; }
+.confirmacao li {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 14px 0; border-top: 1px solid var(--linha);
+}
+.confirmacao li p { margin: 4px 0 0; font-size: 0.92rem; color: var(--suave); }
+@media (max-width: 480px) { .confirmacao li { flex-direction: column; align-items: stretch; } }

@@ -1,4 +1,4 @@
-import { ConfigTurno, Escala, Participante, Periodo } from "./types";
+import { ConfigTurno, Confirmacao, Escala, Participante, Periodo } from "./types";
 
 async function lerResposta<T>(resp: Response, padrao: string): Promise<T> {
   if (resp.status === 204) return undefined as T;
@@ -33,17 +33,18 @@ export async function removerParticipante(id: number): Promise<void> {
   return lerResposta<void>(resp, "Não foi possível remover o participante.");
 }
 
+/** Devolve a escala pronta ou, se faltar gente para respeitar o descanso, as opções para a pessoa escolher. */
 export async function gerarEscala(dados: {
   participantes: Participante[];
   porTurno: number;
   periodo: Periodo;
   referencia: string;
   turnos: ConfigTurno[];
-}): Promise<Escala> {
+}): Promise<Escala | { confirmacao: Confirmacao }> {
   const resp = await fetch("/api/escala", {
     method: "POST",
     headers: JSON_HEADERS,
     body: JSON.stringify(dados),
   });
-  return lerResposta<Escala>(resp, "Não foi possível gerar a escala.");
+  return lerResposta<Escala | { confirmacao: Confirmacao }>(resp, "Não foi possível gerar a escala.");
 }

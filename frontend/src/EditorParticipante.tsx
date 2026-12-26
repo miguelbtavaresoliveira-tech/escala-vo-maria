@@ -31,6 +31,7 @@ export default function EditorParticipante({ inicial, onSalvar, onCancelar }: Pr
   );
   const [ausencias, setAusencias] = useState<string[]>(inicial?.ausencias ?? []);
   const [novaAusencia, setNovaAusencia] = useState("");
+  const [podeLocomover, setPodeLocomover] = useState(inicial?.podeLocomover !== false);
   const [observacao, setObservacao] = useState(inicial?.observacao ?? "");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -62,6 +63,7 @@ export default function EditorParticipante({ inicial, onSalvar, onCancelar }: Pr
         nome: nome.trim(),
         disponibilidade: sempre ? "sempre" : janelas,
         ausencias,
+        podeLocomover,
         observacao: observacao.trim() || undefined,
       });
     } catch (e) {
@@ -77,6 +79,19 @@ export default function EditorParticipante({ inicial, onSalvar, onCancelar }: Pr
       <div className="campo">
         <label htmlFor="ed-nome">Nome</label>
         <input id="ed-nome" value={nome} maxLength={60} autoFocus onChange={(e) => setNome(e.target.value)} />
+      </div>
+
+      <div className="campo">
+        <span className="rotulo">Consegue locomover a vó Maria?</span>
+        <div className="alternar" role="radiogroup" aria-label="Consegue locomover a vó Maria?">
+          <button type="button" role="radio" aria-checked={podeLocomover} className={podeLocomover ? "ativo" : ""} onClick={() => setPodeLocomover(true)}>
+            Sim
+          </button>
+          <button type="button" role="radio" aria-checked={!podeLocomover} className={!podeLocomover ? "ativo" : ""} onClick={() => setPodeLocomover(false)}>
+            Não, precisa de ajuda
+          </button>
+        </div>
+        {!podeLocomover && <p className="dica">Só entra na escala junto de alguém que consiga.</p>}
       </div>
 
       <div className="campo">
