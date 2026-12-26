@@ -1,6 +1,6 @@
 import "./env";
 import express, { NextFunction, Request, Response } from "express";
-import { ConfigTurno, duracao, gerarEscala, Periodo } from "./escala";
+import { ConfigTurno, duracao, Periodo, planejarEscala } from "./escala";
 import {
   atualizarParticipante,
   criarParticipante,
@@ -48,7 +48,7 @@ app.get(
   })
 );
 
-/** Cria um participante. Corpo: { nome, disponibilidade, ausencias?, observacao? } */
+/** Cria um participante. Corpo: { nome, disponibilidade, ausencias?, podeLocomover?, observacao? } */
 app.post(
   "/api/participantes",
   assincrona(async (req, res) => {
@@ -81,6 +81,12 @@ app.post("/api/escala", (req, res) => {
   const pessoas = lista.participantes;
   if (pessoas.length < 1) {
     return res.status(400).json({ erro: "Escolha pelo menos um participante." });
+  }
+
+  if (pessoas.every((p) => p.podeLocomover === false)) {
+    return res.status(400).json({
+      erro: "Nenhum dos participantes escolhidos consegue locomover a vó Maria. Inclua pelo menos uma pessoa que consiga.",
+    });
   }
 
   const quantidade = Number(porTurno);
@@ -120,7 +126,7 @@ app.post("/api/escala", (req, res) => {
   }
 
   const ref = referencia.length === 7 ? `${referencia}-01` : referencia;
-  res.json(gerarEscala(pessoas, quantidade, periodo as Periodo, ref, configTurnos));
+  res.json(planejarEscala(pessoas, quantidade, periodo as Periodo, ref, configTurnos));
 });
 
 app.use((erro: unknown, _req: Request, res: Response, _next: NextFunction) => {

@@ -17,6 +17,8 @@ export interface Participante {
   nome: string;
   disponibilidade: "sempre" | Janela[];
   ausencias: string[]; // AAAA-MM-DD: dias inteiros em que a pessoa não pode
+  /** false = não tem força para locomover a paciente, então só entra junto de alguém que tenha. */
+  podeLocomover?: boolean;
   observacao?: string;
 }
 
@@ -78,6 +80,7 @@ export function validarParticipante(item: unknown): { participante: Participante
 
   const p: Participante = { nome, disponibilidade, ausencias };
   if (typeof obj.id === "number") p.id = obj.id;
+  if (typeof obj.podeLocomover === "boolean") p.podeLocomover = obj.podeLocomover;
   if (typeof obj.observacao === "string" && obj.observacao.trim()) p.observacao = obj.observacao.trim().slice(0, 300);
   return { participante: p };
 }
@@ -117,7 +120,7 @@ const ARQUIVO = process.env.PARTICIPANTES_ARQUIVO ?? path.join(__dirname, "..", 
 
 export const usandoBanco = () => banco !== null;
 
-/** Cria a tabela se ainda não existir. */
+/** Cria a tabela se ainda não existir e acrescenta as colunas que vieram depois. */
 export async function prepararBanco() {
   if (!banco) return;
   await banco.query(`
@@ -130,6 +133,9 @@ export async function prepararBanco() {
       criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
     )`);
   await banco.query(
+    "ALTER TABLE participantes ADD COLUMN IF NOT EXISTS pode_locomover BOOLEAN NOT NULL DEFAULT true"
+  );
+  await banco.query(
     "CREATE UNIQUE INDEX IF NOT EXISTS participantes_nome_unico ON participantes (lower(nome))"
   );
 }
@@ -139,14 +145,23 @@ interface Linha {
   nome: string;
   disponibilidade: Participante["disponibilidade"];
   ausencias: string[];
+  pode_locomover: boolean;
   observacao: string | null;
 }
 
 const daLinha = (l: Linha): Participante => {
-  const p: Participante = { id: l.id, nome: l.nome, disponibilidade: l.disponibilidade, ausencias: l.ausencias };
+  const p: Participante = {
+    id: l.id,
+    nome: l.nome,
+    disponibilidade: l.disponibilidade,
+    ausencias: l.ausencias,
+    podeLocomover: l.pode_locomover,
+  };
   if (l.observacao) p.observacao = l.observacao;
   return p;
 };
+
+const COLUNAS = "id, nome, disponibilidade, ausencias, pode_locomover, observacao";
 
 const nomeRepetido = (e: unknown, nome: string) => {
   if ((e as { code?: string }).code === "23505") return new ErroDeUso(`Já existe um participante chamado ${nome}.`, 409);
@@ -171,7 +186,7 @@ function gravarArquivo(lista: Participante[]) {
 export async function listarParticipantes(): Promise<Participante[]> {
   if (!banco) return lerArquivo();
   const { rows } = await banco.query<Linha>(
-    "SELECT id, nome, disponibilidade, ausencias, observacao FROM participantes ORDER BY id"
+    `SELECT ${COLUNAS} FROM participantes ORDER BY id`
   );
   return rows.map(daLinha);
 }
@@ -188,9 +203,9 @@ export async function criarParticipante(p: Participante): Promise<Participante> 
   }
   try {
     const { rows } = await banco.query<Linha>(
-      `INSERT INTO participantes (nome, disponibilidade, ausencias, observacao)
-       VALUES ($1, $2, $3, $4) RETURNING id, nome, disponibilidade, ausencias, observacao`,
-      [p.nome, JSON.stringify(p.disponibilidade), JSON.stringify(p.ausencias), p.observacao ?? null]
+      `INSERT INTO participantes (nome, disponibilidade, ausencias, observacao, pode_locomover)
+       VALUES ($1, $2, $3, $4, $5) RETURNING ${COLUNAS}`,
+      [p.nome, JSON.stringify(p.disponibilidade), JSON.stringify(p.ausencias), p.observacao ?? null, p.podeLocomover ?? true]
     );
     return daLinha(rows[0]);
   } catch (e) {
@@ -206,15 +221,16 @@ export async function atualizarParticipante(id: number, p: Participante): Promis
     if (lista.some((x) => x.id !== id && x.nome.toLowerCase() === p.nome.toLowerCase())) {
       throw new ErroDeUso(`Já existe um participante chamado ${p.nome}.`, 409);
     }
-    lista[i] = { ...p, id };
+    lista[i] = { ...p, id, podeLocomover: p.podeLocomover ?? lista[i].podeLocomover };
     gravarArquivo(lista);
     return lista[i];
   }
   try {
     const { rows } = await banco.query<Linha>(
-      `UPDATE participantes SET nome = $2, disponibilidade = $3, ausencias = $4, observacao = $5
-       WHERE id = $1 RETURNING id, nome, disponibilidade, ausencias, observacao`,
-      [id, p.nome, JSON.stringify(p.disponibilidade), JSON.stringify(p.ausencias), p.observacao ?? null]
+      `UPDATE participantes SET nome = $2, disponibilidade = $3, ausencias = $4, observacao = $5,
+              pode_locomover = COALESCE($6, pode_locomover)
+       WHERE id = $1 RETURNING ${COLUNAS}`,
+      [id, p.nome, JSON.stringify(p.disponibilidade), JSON.stringify(p.ausencias), p.observacao ?? null, p.podeLocomover ?? null]
     );
     if (rows.length === 0) throw new ErroDeUso("Participante não encontrado.", 404);
     return daLinha(rows[0]);

@@ -35,7 +35,7 @@ Localmente, coloque `DATABASE_URL=...` em `backend/.env` (o arquivo não vai par
 | Método | Caminho | O que faz |
 | --- | --- | --- |
 | GET | `/api/participantes` | Lista todos |
-| POST | `/api/participantes` | Cria: `{ nome, disponibilidade, ausencias?, observacao? }` |
+| POST | `/api/participantes` | Cria: `{ nome, disponibilidade, ausencias?, podeLocomover?, observacao? }` |
 | PUT | `/api/participantes/:id` | Altera (envie o participante completo) |
 | DELETE | `/api/participantes/:id` | Remove |
 
@@ -47,12 +47,16 @@ Escolha 12h (padrão: 07:00–19:00 e 19:00–07:00), 8h, 6h ou 24h e o horário
 
 ## Como a escala é montada
 
-1. Os plantões são percorridos em ordem. Para cada um, entram na disputa só as pessoas disponíveis no horário inteiro.
-2. Entre elas, vai quem acumulou menos horas até ali. No empate, quem ainda não foi na rodada atual (quando todos já foram, começa outra rodada); depois, sorteio.
-3. Ninguém fica em dois plantões colados (ex.: noite e logo em seguida dia), a não ser que não haja outra opção.
-4. No fim, um ajuste passa plantões de quem ficou com mais horas para quem ficou com menos, sempre que a pessoa puder naquele horário, até não dar mais para equilibrar.
+Regras que nunca são quebradas:
 
-Quem tem pouca disponibilidade pode acabar com menos horas que os outros; o resumo mostra as horas de cada um e em quantos plantões a pessoa podia ficar. Plantões sem ninguém disponível aparecem em vermelho e na lista de avisos.
+- A pessoa só entra em plantões em que está disponível do começo ao fim, e nunca em dois ao mesmo tempo.
+- Todo plantão reserva um lugar para quem **consegue locomover** a vó Maria. Quem não consegue (marcado no cadastro) só entra junto de alguém que consiga; por isso, com 1 pessoa por plantão, fica de fora.
+
+**Descanso:** depois de um plantão, a pessoa descansa pelo menos 24 horas e não volta no dia seguinte (quem vai no dia 1 só volta a partir do dia 3). O dia que conta é o do começo do plantão. Dentro disso, as horas são divididas da forma mais igual possível, com sorteio.
+
+**Quando falta gente** para isso, o site não decide sozinho: mostra as opções (permitir dias seguidos, usar menos pessoas por plantão, plantões de 24h ou deixar lugares vagos), cada uma já calculada, e diz quantas pessoas a mais resolveriam.
+
+Cada escala é sorteada sem olhar a anterior: ao gerar uma nova semana ou mês, confira se quem ficou no último dia não caiu no primeiro.
 
 ## Exportar em CSV
 

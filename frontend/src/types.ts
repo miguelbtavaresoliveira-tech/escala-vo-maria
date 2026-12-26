@@ -17,6 +17,7 @@ export interface Participante {
   nome: string;
   disponibilidade: "sempre" | Janela[];
   ausencias: string[];
+  podeLocomover?: boolean;
   observacao?: string;
 }
 
@@ -24,6 +25,7 @@ export interface Turno extends ConfigTurno {
   horas: number;
   pessoas: string[];
   faltam: number;
+  faltaLocomover: boolean;
 }
 
 export interface Dia {
@@ -47,4 +49,19 @@ export interface Escala {
   dias: Dia[];
   totais: Total[];
   avisos: string[];
+}
+
+/** Uma saída possível quando não dá para cobrir tudo sem repetir gente em dias seguidos. */
+export interface Opcao {
+  id: string;
+  titulo: string;
+  detalhe: string;
+  escala: Escala;
+  ajuste?: { porTurno?: number; turnos?: ConfigTurno[] };
+}
+
+export interface Confirmacao {
+  motivo: string;
+  pessoasAMais: number | null;
+  opcoes: Opcao[];
 }
